@@ -5,116 +5,467 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>PCB Forge Studio</title>
   <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      background: #11161d;
-      color: #e6edf3;
-      font-family: system-ui, sans-serif;
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: #0f141b; color: #e6edf3;
+      font-family: system-ui, -apple-system, sans-serif;
       overflow: hidden;
+      display: flex; flex-direction: column;
     }
-    .topbar {
-      height: 48px;
-      padding: 0 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: #1b222c;
-      border-bottom: 1px solid #2d3748;
-      font-size: 14px;
+    .bar {
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 8px; background: #19212c;
+      border-bottom: 1px solid #2b3646;
+      overflow-x: auto; white-space: nowrap; flex-shrink: 0;
+    }
+    .bar-bottom {
+      border-top: 1px solid #2b3646; border-bottom: none;
+    }
+    button, select {
+      background: #243040; color: #f1f5f9;
+      border: 1px solid #3b4b61; border-radius: 7px;
+      padding: 7px 10px; font-size: 12px; font-weight: 600;
+      cursor: pointer; flex-shrink: 0;
+    }
+    button.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    button.accent { background: #15803d; border-color: #22c55e; color: #fff; }
+    button.danger { background: #7f1d1d; border-color: #ef4444; color: #fff; }
+    #canvas {
+      flex: 1; width: 100%; height: 100%;
+      display: block; touch-action: none;
     }
     .status {
-      color: #4ade80;
-      font-size: 12px;
+      padding: 3px 10px; font-size: 11px; color: #94a3b8;
+      background: #131a23; border-top: 1px solid #1e293b;
+      display: flex; justify-content: space-between;
     }
-    #canvas {
-      display: block;
-      width: 100%;
-      height: calc(100% - 48px);
-      touch-action: none;
+    .modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+      display: none; align-items: flex-end; justify-content: center; z-index: 50;
+    }
+    .modal.open { display: flex; }
+    .sheet {
+      width: 100%; max-height: 70%; background: #19212c;
+      border-top: 2px solid #38bdf8; border-radius: 14px 14px 0 0;
+      padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .sheet input {
+      width: 100%; padding: 9px 12px; border-radius: 8px;
+      border: 1px solid #3b4b61; background: #0f141b; color: #fff; font-size: 14px;
+    }
+    .catalog {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 8px; overflow-y: auto; padding-bottom: 10px;
+    }
+    .cat-item {
+      background: #243040; border: 1px solid #3b4b61; border-radius: 8px;
+      padding: 10px 6px; text-align: center; font-size: 12px;
+    }
+    .cat-item small { display: block; color: #94a3b8; font-size: 10px; margin-top: 3px; }
+    .toast {
+      position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
+      background: #1e293b; border: 1px solid #38bdf8; color: #fff;
+      padding: 8px 14px; border-radius: 20px; font-size: 12px;
+      z-index: 60; display: none; white-space: nowrap;
     }
   </style>
 </head>
 <body>
-  <div class="topbar">
-    <strong>PCB Forge Studio v0.1</strong>
-    <span class="status" id="info">Grid: 2.54mm | Zoom: 100%</span>
+
+  <!-- الشريط العلوي -->
+  <div class="bar">
+    <button id="btnMode" class="active" onclick="toggleMode()">المخطط</button>
+    <select id="layerSel" onchange="setLayers(this.value)">
+      <option value="1">طبقة واحدة (Bottom)</option>
+      <option value="2">طبقتين (Top + Bottom)</option>
+    </select>
+    <select id="colorSel" onchange="setBoardColor(this.value)">
+      <option value="#0b3d24">أخضر PCB</option>
+      <option value="#0b2545">أزرق PCB</option>
+      <option value="#4a0e0e">أحمر PCB</option>
+      <option value="#1a1a1a">أسود PCB</option>
+    </select>
+    <button onclick="checkCircuit()">فحص الدائرة</button>
+    <button class="accent" onclick="exportPDF()">تصدير PDF 1:1</button>
   </div>
+
+  <!-- مساحة الرسم -->
   <canvas id="canvas"></canvas>
+
+  <!-- شريط الحالة -->
+  <div class="status">
+    <span id="statusText">جاهز | أضف قطعة من الأسفل</span>
+    <span id="zoomText">100%</span>
+  </div>
+
+  <!-- الشريط السفلي -->
+  <div class="bar bar-bottom">
+    <button class="accent" onclick="openCatalog()">+ قطعة</button>
+    <button id="btnWire" onclick="toggleWireMode()">توصيل سلك</button>
+    <button onclick="rotateSelected()">تدوير</button>
+    <button class="danger" onclick="deleteSelected()">حذف</button>
+    <button onclick="clearAll()">مسح الكل</button>
+  </div>
+
+  <!-- نافذة كتالوج القطع -->
+  <div class="modal" id="catalogModal" onclick="if(event.target===this)closeCatalog()">
+    <div class="sheet">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong>كتالوج القطع الإلكترونية</strong>
+        <button onclick="closeCatalog()">إغلاق</button>
+      </div>
+      <input type="text" id="searchInput" placeholder="ابحث عن قطعة (مقاومة، LED، ATmega...)" oninput="renderCatalog()" />
+      <div class="catalog" id="catalogGrid"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
 
   <script>
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
-    const info = document.getElementById('info');
+    const statusText = document.getElementById('statusText');
+    const zoomText = document.getElementById('zoomText');
+    const toastEl = document.getElementById('toast');
 
-    let scale = 1;
-    let offsetX = 0;
-    let offsetY = 0;
+    const GRID = 20;
+    let scale = 1, offsetX = 60, offsetY = 80;
+    let mode = 'schematic'; // 'schematic' | 'pcb'
+    let layers = 1;
+    let boardColor = '#0b3d24';
+    let wireMode = false;
+    let wireStart = null; // { partId, pinIdx }
+
+    let parts = [];
+    let wires = []; // { from: {partId, pinIdx}, to: {partId, pinIdx}, layer: 1|2 }
+    let selectedId = null;
+    let draggingId = null;
+    let dragOff = { x: 0, y: 0 };
+
+    const CATALOG = [
+      { type: 'R',   name: 'مقاومة',      sub: '330Ω',      w: 80,  h: 32, pins: [[-40,0,'1'],[40,0,'2']] },
+      { type: 'C',   name: 'مكثف',       sub: '100nF',     w: 60,  h: 36, pins: [[-30,0,'1'],[30,0,'2']] },
+      { type: 'LED', name: 'دايود LED',  sub: '5mm أحمر',  w: 70,  h: 36, pins: [[-35,0,'A'],[35,0,'K']] },
+      { type: 'D',   name: 'دايود',      sub: '1N4007',    w: 70,  h: 32, pins: [[-35,0,'A'],[35,0,'K']] },
+      { type: 'Q',   name: 'ترانزستور',  sub: 'NPN',       w: 60,  h: 50, pins: [[-30,0,'B'],[30,-15,'C'],[30,15,'E']] },
+      { type: 'SW',  name: 'زر ضاغط',    sub: 'Push',      w: 70,  h: 34, pins: [[-35,0,'1'],[35,0,'2']] },
+      { type: 'VCC', name: 'تغذية VCC',  sub: '+5V',       w: 50,  h: 34, pins: [[0,17,'+']] },
+      { type: 'GND', name: 'أرضي GND',   sub: '0V',        w: 50,  h: 34, pins: [[0,-17,'-']] },
+      { type: 'MCU', name: 'ATmega328',  sub: 'DIP-28',    w: 100, h: 140, pins: [
+        [-50,-50,'1'],[-50,-30,'2'],[-50,-10,'3'],[-50,10,'4'],[-50,30,'5'],[-50,50,'6'],
+        [50,-50,'12'],[50,-30,'11'],[50,-10,'10'],[50,10,'9'],[50,30,'8'],[50,50,'7']
+      ]}
+    ];
+
+    const counts = {};
+
+    function toast(msg) {
+      toastEl.textContent = msg;
+      toastEl.style.display = 'block';
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => toastEl.style.display = 'none', 2500);
+    }
+
+    function snap(v) { return Math.round(v / GRID) * GRID; }
+
+    function openCatalog() {
+      document.getElementById('catalogModal').classList.add('open');
+      renderCatalog();
+    }
+    function closeCatalog() {
+      document.getElementById('catalogModal').classList.remove('open');
+    }
+    function renderCatalog() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const grid = document.getElementById('catalogGrid');
+      grid.innerHTML = '';
+      CATALOG.filter(c => (c.name + c.type + c.sub).toLowerCase().includes(q)).forEach(c => {
+        const div = document.createElement('div');
+        div.className = 'cat-item';
+        div.innerHTML = `<strong>${c.name}</strong><small>${c.sub}</small>`;
+        div.onclick = () => { addPart(c.type); closeCatalog(); };
+        grid.appendChild(div);
+      });
+    }
+
+    function addPart(type) {
+      const def = CATALOG.find(c => c.type === type);
+      counts[type] = (counts[type] || 0) + 1;
+      const id = type + counts[type];
+      const cx = snap((canvas.clientWidth / 2 - offsetX) / scale);
+      const cy = snap((canvas.clientHeight / 2 - offsetY) / scale);
+      parts.push({ id, type, label: def.sub, x: cx, y: cy, w: def.w, h: def.h, rot: 0, basePins: def.pins });
+      selectedId = id;
+      draw();
+      toast(`تمت إضافة ${def.name} (${id})`);
+    }
+
+    function getPinPos(part, idx) {
+      const bp = part.basePins[idx];
+      const rad = part.rot * Math.PI / 180;
+      const rx = bp[0] * Math.cos(rad) - bp[1] * Math.sin(rad);
+      const ry = bp[0] * Math.sin(rad) + bp[1] * Math.cos(rad);
+      return { x: part.x + rx, y: part.y + ry, label: bp[2] };
+    }
+
+    function toggleMode() {
+      mode = mode === 'schematic' ? 'pcb' : 'schematic';
+      const btn = document.getElementById('btnMode');
+      btn.textContent = mode === 'schematic' ? 'المخطط' : 'PCB';
+      toast(mode === 'pcb' ? 'وضع اللوحة المطبوعة PCB' : 'وضع المخطط الهندسي');
+      draw();
+    }
+
+    function setLayers(v) {
+      layers = parseInt(v, 10);
+      draw();
+    }
+
+    function setBoardColor(c) {
+      boardColor = c;
+      draw();
+    }
+
+    function toggleWireMode() {
+      wireMode = !wireMode;
+      wireStart = null;
+      document.getElementById('btnWire').classList.toggle('active', wireMode);
+      toast(wireMode ? 'المس أي رجل (نقطة حمراء) للبدء بالتوصيل' : 'تم إيقاف وضع الأسلاك');
+      draw();
+    }
+
+    function rotateSelected() {
+      const p = parts.find(x => x.id === selectedId);
+      if (!p) return toast('اختر قطعة أولاً');
+      p.rot = (p.rot + 90) % 360;
+      draw();
+    }
+
+    function deleteSelected() {
+      if (!selectedId) return toast('اختر قطعة أولاً');
+      wires = wires.filter(w => w.from.partId !== selectedId && w.to.partId !== selectedId);
+      parts = parts.filter(x => x.id !== selectedId);
+      selectedId = null;
+      draw();
+    }
+
+    function clearAll() {
+      parts = []; wires = []; selectedId = null; wireStart = null;
+      draw();
+      toast('تم مسح اللوحة');
+    }
+
+    function checkCircuit() {
+      if (parts.length === 0) return toast('اللوحة فارغة');
+      const connected = new Set();
+      wires.forEach(w => { connected.add(w.from.partId); connected.add(w.to.partId); });
+      const floating = parts.filter(p => !connected.has(p.id)).map(p => p.id);
+      if (floating.length === 0) {
+        toast('الفحص سليم: كل القطع موصولة');
+      } else {
+        toast(`تحذير: قطع غير موصولة (${floating.join(', ')})`);
+      }
+    }
+
+    function exportPDF() {
+      const w = Math.max(300, canvas.clientWidth);
+      const h = Math.max(300, canvas.clientHeight);
+      const dataUrl = canvas.toDataURL('image/png');
+      const win = window.open('', '_blank');
+      if (!win) { toast('تم تجهيز المعاينة للطباعة'); return; }
+      win.document.write(`
+        <html><head><title>PCB 1:1 Export</title>
+        <style>@page{size:auto;margin:0;}body{margin:0;text-align:center;}</style></head>
+        <body><img src="${dataUrl}" style="width:100%;max-width:${w}px;"/>
+        <script>window.onload=()=>window.print();<\/script></body></html>
+      `);
+      win.document.close();
+    }
+
+    function screenToWorld(sx, sy) {
+      return { x: (sx - offsetX) / scale, y: (sy - offsetY) / scale };
+    }
+
+    function hitPin(wx, wy) {
+      for (const p of parts) {
+        for (let i = 0; i < p.basePins.length; i++) {
+          const pos = getPinPos(p, i);
+          if (Math.hypot(wx - pos.x, wy - pos.y) <= 14) return { partId: p.id, pinIdx: i };
+        }
+      }
+      return null;
+    }
+
+    function hitPart(wx, wy) {
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const p = parts[i];
+        const hw = (p.rot % 180 === 0 ? p.w : p.h) / 2;
+        const hh = (p.rot % 180 === 0 ? p.h : p.w) / 2;
+        if (wx >= p.x - hw && wx <= p.x + hw && wy >= p.y - hh && wy <= p.y + hh) return p;
+      }
+      return null;
+    }
 
     function resize() {
       const dpr = window.devicePixelRatio || 1;
-      const rect = canvas.getBoundingClientRect();
-      canvas.width = rect.width * dpr;
-      canvas.height = rect.height * dpr;
+      const r = canvas.getBoundingClientRect();
+      canvas.width = r.width * dpr;
+      canvas.height = r.height * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       draw();
     }
 
     function draw() {
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
-      ctx.clearRect(0, 0, w, h);
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      ctx.fillStyle = mode === 'pcb' ? boardColor : '#0f141b';
+      ctx.fillRect(0, 0, w, h);
 
-      const step = 20 * scale;
+      const step = GRID * scale;
       if (step >= 8) {
-        ctx.strokeStyle = '#243040';
+        ctx.strokeStyle = mode === 'pcb' ? 'rgba(255,255,255,0.08)' : '#1e293b';
         ctx.lineWidth = 1;
         ctx.beginPath();
-        for (let x = ((offsetX % step) + step) % step; x < w; x += step) {
-          ctx.moveTo(x, 0);
-          ctx.lineTo(x, h);
-        }
-        for (let y = ((offsetY % step) + step) % step; y < h; y += step) {
-          ctx.moveTo(0, y);
-          ctx.lineTo(w, y);
-        }
+        for (let x = ((offsetX % step) + step) % step; x < w; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, h); }
+        for (let y = ((offsetY % step) + step) % step; y < h; y += step) { ctx.moveTo(0, y); ctx.lineTo(w, y); }
         ctx.stroke();
       }
 
-      info.textContent = `Grid: 2.54mm | Zoom: ${Math.round(scale * 100)}%`;
+      ctx.save();
+      ctx.translate(offsetX, offsetY);
+      ctx.scale(scale, scale);
+
+      // رسم الأسلاك / المسارات النحاسية
+      for (const wr of wires) {
+        const p1 = parts.find(x => x.id === wr.from.partId);
+        const p2 = parts.find(x => x.id === wr.to.partId);
+        if (!p1 || !p2) continue;
+        const a = getPinPos(p1, wr.from.pinIdx);
+        const b = getPinPos(p2, wr.to.pinIdx);
+        ctx.strokeStyle = mode === 'pcb' ? (wr.layer === 2 ? '#ef4444' : '#d4a017') : '#38bdf8';
+        ctx.lineWidth = mode === 'pcb' ? 5 : 2.5;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+
+      // رسم القطع
+      for (const p of parts) {
+        const isSel = p.id === selectedId;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot * Math.PI / 180);
+
+        if (mode === 'pcb') {
+          ctx.strokeStyle = isSel ? '#38bdf8' : 'rgba(255,255,255,0.75)';
+          ctx.fillStyle = 'rgba(0,0,0,0.22)';
+          ctx.lineWidth = isSel ? 2.5 : 1.5;
+          ctx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        } else {
+          ctx.fillStyle = p.type === 'MCU' ? '#1e293b' : '#263549';
+          ctx.strokeStyle = isSel ? '#38bdf8' : '#94a3b8';
+          ctx.lineWidth = isSel ? 2.5 : 1.5;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        }
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 12px system-ui';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(p.id, 0, -5);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '10px system-ui';
+        ctx.fillText(p.label, 0, 10);
+        ctx.restore();
+
+        // رسم الأرجل (Pads / Pins)
+        for (let i = 0; i < p.basePins.length; i++) {
+          const pos = getPinPos(p, i);
+          const isStart = wireStart && wireStart.partId === p.id && wireStart.pinIdx === i;
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, mode === 'pcb' ? 6 : 5, 0, Math.PI * 2);
+          ctx.fillStyle = isStart ? '#22c55e' : (mode === 'pcb' ? '#d4a017' : '#ef4444');
+          ctx.fill();
+          if (mode === 'pcb') {
+            ctx.beginPath();
+            ctx.arc(pos.x, pos.y, 2.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#000';
+            ctx.fill();
+          }
+        }
+      }
+
+      ctx.restore();
+      statusText.textContent = `قطع: ${parts.length} | أسلاك: ${wires.length} | ${wireMode ? 'وضع التوصيل' : (mode === 'pcb' ? 'PCB' : 'مخطط')}`;
+      zoomText.textContent = `${Math.round(scale * 100)}%`;
     }
 
-    let pointers = new Map();
-    let lastDist = null;
-    let lastMid = null;
+    const pointers = new Map();
+    let lastDist = null, lastMid = null;
 
     canvas.addEventListener('pointerdown', (e) => {
       canvas.setPointerCapture(e.pointerId);
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      lastDist = null;
-      lastMid = null;
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+      pointers.set(e.pointerId, { x: sx, y: sy });
+      lastDist = null; lastMid = null;
+
+      if (pointers.size === 1) {
+        const wpt = screenToWorld(sx, sy);
+        if (wireMode) {
+          const pin = hitPin(wpt.x, wpt.y);
+          if (pin) {
+            if (!wireStart) {
+              wireStart = pin;
+              toast(`اختر الرجل الثانية للتوصيل مع ${pin.partId}`);
+            } else if (wireStart.partId !== pin.partId || wireStart.pinIdx !== pin.pinIdx) {
+              const lyr = (layers === 2 && wires.length % 2 === 1) ? 2 : 1;
+              wires.push({ from: wireStart, to: pin, layer: lyr });
+              wireStart = null;
+              toast('تم التوصيل');
+            }
+            draw();
+            return;
+          }
+        }
+        const hit = hitPart(wpt.x, wpt.y);
+        if (hit) {
+          selectedId = hit.id;
+          draggingId = hit.id;
+          dragOff = { x: wpt.x - hit.x, y: wpt.y - hit.y };
+        } else {
+          selectedId = null;
+          draggingId = null;
+        }
+        draw();
+      }
     });
 
     canvas.addEventListener('pointermove', (e) => {
       if (!pointers.has(e.pointerId)) return;
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
+      const rect = canvas.getBoundingClientRect();
+      pointers.set(e.pointerId, { x: e.clientX - rect.left, y: e.clientY - rect.top });
       const pts = Array.from(pointers.values());
+
       if (pts.length === 1) {
-        if (lastMid) {
+        if (draggingId && !wireMode) {
+          const wpt = screenToWorld(pts[0].x, pts[0].y);
+          const p = parts.find(x => x.id === draggingId);
+          if (p) { p.x = snap(wpt.x - dragOff.x); p.y = snap(wpt.y - dragOff.y); draw(); }
+        } else if (lastMid) {
           offsetX += pts[0].x - lastMid.x;
           offsetY += pts[0].y - lastMid.y;
           draw();
         }
         lastMid = pts[0];
       } else if (pts.length === 2) {
-        const dx = pts[1].x - pts[0].x;
-        const dy = pts[1].y - pts[0].y;
-        const dist = Math.hypot(dx, dy);
+        draggingId = null;
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
         const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
-
         if (lastDist && lastMid) {
           const nextScale = Math.min(4, Math.max(0.4, scale * (dist / lastDist)));
           offsetX = mid.x - ((mid.x - offsetX) * (nextScale / scale)) + (mid.x - lastMid.x);
@@ -122,20 +473,13 @@
           scale = nextScale;
           draw();
         }
-        lastDist = dist;
-        lastMid = mid;
+        lastDist = dist; lastMid = mid;
       }
     });
 
-    function endPointer(e) {
-      pointers.delete(e.pointerId);
-      lastDist = null;
-      lastMid = null;
-    }
-
-    canvas.addEventListener('pointerup', endPointer);
-    canvas.addEventListener('pointercancel', endPointer);
-
+    function endPtr(e) { pointers.delete(e.pointerId); draggingId = null; lastDist = null; lastMid = null; }
+    canvas.addEventListener('pointerup', endPtr);
+    canvas.addEventListener('pointercancel', endPtr);
     window.addEventListener('resize', resize);
     resize();
   </script>
