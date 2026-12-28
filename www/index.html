@@ -3,71 +3,70 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>PCB Forge Studio</title>
+  <title>PCB Forge Studio Pro</title>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%;
-      background: #0f141b; color: #e6edf3;
+      background: #0a0e14; color: #e6edf3;
       font-family: system-ui, -apple-system, sans-serif;
-      overflow: hidden;
-      display: flex; flex-direction: column;
+      overflow: hidden; display: flex; flex-direction: column;
     }
     .bar {
       display: flex; align-items: center; gap: 6px;
-      padding: 6px 8px; background: #19212c;
-      border-bottom: 1px solid #2b3646;
+      padding: 6px 8px; background: #141c27;
+      border-bottom: 1px solid #283548;
       overflow-x: auto; white-space: nowrap; flex-shrink: 0;
     }
-    .bar-bottom {
-      border-top: 1px solid #2b3646; border-bottom: none;
-    }
+    .bar-bottom { border-top: 1px solid #283548; border-bottom: none; }
     button, select {
-      background: #243040; color: #f1f5f9;
-      border: 1px solid #3b4b61; border-radius: 7px;
+      background: #202d3f; color: #f1f5f9;
+      border: 1px solid #394d68; border-radius: 7px;
       padding: 7px 10px; font-size: 12px; font-weight: 600;
       cursor: pointer; flex-shrink: 0;
     }
     button.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    button.convert { background: #6d28d9; border-color: #a78bfa; color: #fff; }
     button.accent { background: #15803d; border-color: #22c55e; color: #fff; }
     button.danger { background: #7f1d1d; border-color: #ef4444; color: #fff; }
-    #canvas {
-      flex: 1; width: 100%; height: 100%;
-      display: block; touch-action: none;
-    }
+    #canvas { flex: 1; width: 100%; height: 100%; display: block; touch-action: none; }
     .status {
-      padding: 3px 10px; font-size: 11px; color: #94a3b8;
-      background: #131a23; border-top: 1px solid #1e293b;
-      display: flex; justify-content: space-between;
+      padding: 4px 10px; font-size: 11px; color: #94a3b8;
+      background: #0e141d; display: flex; justify-content: space-between;
     }
     .modal {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+      position: fixed; inset: 0; background: rgba(0,0,0,0.75);
       display: none; align-items: flex-end; justify-content: center; z-index: 50;
     }
     .modal.open { display: flex; }
     .sheet {
-      width: 100%; max-height: 70%; background: #19212c;
+      width: 100%; max-height: 82%; background: #141c27;
       border-top: 2px solid #38bdf8; border-radius: 14px 14px 0 0;
-      padding: 12px; display: flex; flex-direction: column; gap: 10px;
+      padding: 14px; display: flex; flex-direction: column; gap: 10px;
+      overflow-y: auto;
     }
-    .sheet input {
+    .sheet input, .sheet select {
       width: 100%; padding: 9px 12px; border-radius: 8px;
-      border: 1px solid #3b4b61; background: #0f141b; color: #fff; font-size: 14px;
+      border: 1px solid #394d68; background: #0a0e14; color: #fff; font-size: 14px;
     }
+    .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+    .tab { padding: 5px 10px; border-radius: 14px; font-size: 11px; background: #1e293b; border: 1px solid #334155; }
+    .tab.active { background: #0284c7; border-color: #38bdf8; }
     .catalog {
       display: grid; grid-template-columns: repeat(3, 1fr);
-      gap: 8px; overflow-y: auto; padding-bottom: 10px;
+      gap: 8px; overflow-y: auto; max-height: 45vh; padding-bottom: 8px;
     }
     .cat-item {
-      background: #243040; border: 1px solid #3b4b61; border-radius: 8px;
-      padding: 10px 6px; text-align: center; font-size: 12px;
+      background: #1e2a3b; border: 1px solid #394d68; border-radius: 8px;
+      padding: 9px 6px; text-align: center; font-size: 12px;
     }
     .cat-item small { display: block; color: #94a3b8; font-size: 10px; margin-top: 3px; }
+    .row { display: flex; gap: 8px; }
     .toast {
       position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
       background: #1e293b; border: 1px solid #38bdf8; color: #fff;
       padding: 8px 14px; border-radius: 20px; font-size: 12px;
-      z-index: 60; display: none; white-space: nowrap;
+      z-index: 60; display: none; max-width: 92%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
   </style>
 </head>
@@ -75,48 +74,106 @@
 
   <!-- الشريط العلوي -->
   <div class="bar">
-    <button id="btnMode" class="active" onclick="toggleMode()">المخطط</button>
+    <button id="btnSchematic" class="active" onclick="switchToSchematic()">مخطط</button>
+    <button id="btnPCB" class="convert" onclick="convertToPCB()">تحويل إلى PCB</button>
     <select id="layerSel" onchange="setLayers(this.value)">
-      <option value="1">طبقة واحدة (Bottom)</option>
-      <option value="2">طبقتين (Top + Bottom)</option>
+      <option value="1">1-Layer Bottom</option>
+      <option value="2">2-Layer Top+Bot</option>
     </select>
-    <select id="colorSel" onchange="setBoardColor(this.value)">
-      <option value="#0b3d24">أخضر PCB</option>
-      <option value="#0b2545">أزرق PCB</option>
-      <option value="#4a0e0e">أحمر PCB</option>
-      <option value="#1a1a1a">أسود PCB</option>
+    <select id="traceWidthSel" onchange="traceWidthMM=+this.value;draw()">
+      <option value="0.4">مسار 0.4mm</option>
+      <option value="0.6" selected>مسار 0.6mm</option>
+      <option value="1.0">مسار 1.0mm</option>
+      <option value="1.5">مسار 1.5mm (قدرة)</option>
     </select>
-    <button onclick="checkCircuit()">فحص الدائرة</button>
-    <button class="accent" onclick="exportPDF()">تصدير PDF 1:1</button>
+    <label style="font-size:11px;display:flex;align-items:center;gap:4px;">
+      <input type="checkbox" id="mirrorChk" onchange="draw()" /> Mirror
+    </label>
+    <label style="font-size:11px;display:flex;align-items:center;gap:4px;">
+      <input type="checkbox" id="silkChk" checked onchange="draw()" /> Silk
+    </label>
+    <select id="colorSel" onchange="boardColor=this.value;draw()">
+      <option value="#0b3d24">أخضر</option>
+      <option value="#0b2545">أزرق</option>
+      <option value="#4a0e0e">أحمر</option>
+      <option value="#171717">أسود</option>
+    </select>
+    <button onclick="openBoardSettings()">أبعاد اللوحة</button>
+    <button onclick="runDRC()">فحص DRC</button>
+    <button class="accent" onclick="downloadRealPDF()">PDF 1:1</button>
   </div>
 
-  <!-- مساحة الرسم -->
   <canvas id="canvas"></canvas>
 
-  <!-- شريط الحالة -->
   <div class="status">
-    <span id="statusText">جاهز | أضف قطعة من الأسفل</span>
+    <span id="statusText">مخطط | الشبكة 2.54mm</span>
     <span id="zoomText">100%</span>
   </div>
 
   <!-- الشريط السفلي -->
   <div class="bar bar-bottom">
-    <button class="accent" onclick="openCatalog()">+ قطعة</button>
+    <button class="accent" onclick="openCatalog()">+ مكتبة القطع</button>
     <button id="btnWire" onclick="toggleWireMode()">توصيل سلك</button>
+    <button onclick="openProps()">تعديل القيمة</button>
     <button onclick="rotateSelected()">تدوير</button>
+    <button onclick="saveProject()">حفظ</button>
+    <button onclick="loadProject()">استرجاع</button>
+    <button onclick="undoLast()">تراجع</button>
     <button class="danger" onclick="deleteSelected()">حذف</button>
-    <button onclick="clearAll()">مسح الكل</button>
   </div>
 
-  <!-- نافذة كتالوج القطع -->
+  <!-- نافذة المكتبة الشاملة -->
   <div class="modal" id="catalogModal" onclick="if(event.target===this)closeCatalog()">
     <div class="sheet">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong>كتالوج القطع الإلكترونية</strong>
+        <strong>مكتبة القطع الإلكترونية الشاملة</strong>
         <button onclick="closeCatalog()">إغلاق</button>
       </div>
-      <input type="text" id="searchInput" placeholder="ابحث عن قطعة (مقاومة، LED، ATmega...)" oninput="renderCatalog()" />
+      <input type="text" id="searchInput" placeholder="ابحث: مقاومة، متغيرة، ملف، موسفت، 555، ATmega، ريليه..." oninput="renderCatalog()" />
+      <div class="tabs" id="catTabs"></div>
       <div class="catalog" id="catalogGrid"></div>
+    </div>
+  </div>
+
+  <!-- نافذة تعديل القيمة والمرجع -->
+  <div class="modal" id="propsModal" onclick="if(event.target===this)closeProps()">
+    <div class="sheet">
+      <strong>تعديل بيانات القطعة</strong>
+      <label style="font-size:12px;">المرجع (Reference):</label>
+      <input type="text" id="propRef" />
+      <label style="font-size:12px;">القيمة (اكتب أي رقم ووحدة: 4.7kΩ, 100R, 22uF, 10mH, 12V):</label>
+      <input type="text" id="propVal" />
+      <label style="font-size:12px;">البصمة (Footprint):</label>
+      <select id="propFoot">
+        <option value="AXIAL-0.4">AXIAL-0.4 (10.16mm)</option>
+        <option value="AXIAL-0.6">AXIAL-0.6 (15.24mm قدرة)</option>
+        <option value="RADIAL-2.54">RADIAL-2.54 (مكثف/LED)</option>
+        <option value="RADIAL-5.08">RADIAL-5.08 (مكثف كبير/طرفية)</option>
+        <option value="TO-92">TO-92 (ترانزستور صغير)</option>
+        <option value="TO-220">TO-220 (موسفت/منظم جهد)</option>
+        <option value="DIP-8">DIP-8 (NE555 / OpAmp)</option>
+        <option value="DIP-16">DIP-16 (74HC595 / L293D)</option>
+        <option value="DIP-28">DIP-28 (ATmega328P)</option>
+      </select>
+      <div class="row">
+        <button class="accent" style="flex:1;" onclick="saveProps()">حفظ</button>
+        <button onclick="closeProps()">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة أبعاد اللوحة بالمليمتر -->
+  <div class="modal" id="boardModal" onclick="if(event.target===this)closeBoardSettings()">
+    <div class="sheet">
+      <strong>أبعاد لوحة PCB بالمليمتر (mm)</strong>
+      <label style="font-size:12px;">العرض (mm):</label>
+      <input type="number" id="boardWInput" value="100" min="20" max="300" />
+      <label style="font-size:12px;">الارتفاع (mm):</label>
+      <input type="number" id="boardHInput" value="70" min="20" max="300" />
+      <div class="row">
+        <button class="accent" style="flex:1;" onclick="applyBoardSettings()">تطبيق الأبعاد</button>
+        <button onclick="closeBoardSettings()">إلغاء</button>
+      </div>
     </div>
   </div>
 
@@ -125,353 +182,644 @@
   <script>
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
-    const statusText = document.getElementById('statusText');
-    const zoomText = document.getElementById('zoomText');
     const toastEl = document.getElementById('toast');
 
-    const GRID = 20;
-    let scale = 1, offsetX = 60, offsetY = 80;
-    let mode = 'schematic'; // 'schematic' | 'pcb'
+    // 1 mm = 7.874 px (2.54mm = 20px)
+    const PX_PER_MM = 20 / 2.54;
+    const GRID = 20; // 2.54mm
+
+    let scale = 1, offsetX = 40, offsetY = 50;
+    let view = 'schematic';
     let layers = 1;
+    let traceWidthMM = 0.6;
     let boardColor = '#0b3d24';
     let wireMode = false;
-    let wireStart = null; // { partId, pinIdx }
+    let wireStart = null;
+    let activeCat = 'الكل';
 
+    let boardMM = { w: 100, h: 70 };
     let parts = [];
-    let wires = []; // { from: {partId, pinIdx}, to: {partId, pinIdx}, layer: 1|2 }
+    let wires = [];
+    let pcbTraces = [];
+    let pcbVias = [];
+
     let selectedId = null;
     let draggingId = null;
     let dragOff = { x: 0, y: 0 };
+    let history = [];
 
     const CATALOG = [
-      { type: 'R',   name: 'مقاومة',      sub: '330Ω',      w: 80,  h: 32, pins: [[-40,0,'1'],[40,0,'2']] },
-      { type: 'C',   name: 'مكثف',       sub: '100nF',     w: 60,  h: 36, pins: [[-30,0,'1'],[30,0,'2']] },
-      { type: 'LED', name: 'دايود LED',  sub: '5mm أحمر',  w: 70,  h: 36, pins: [[-35,0,'A'],[35,0,'K']] },
-      { type: 'D',   name: 'دايود',      sub: '1N4007',    w: 70,  h: 32, pins: [[-35,0,'A'],[35,0,'K']] },
-      { type: 'Q',   name: 'ترانزستور',  sub: 'NPN',       w: 60,  h: 50, pins: [[-30,0,'B'],[30,-15,'C'],[30,15,'E']] },
-      { type: 'SW',  name: 'زر ضاغط',    sub: 'Push',      w: 70,  h: 34, pins: [[-35,0,'1'],[35,0,'2']] },
-      { type: 'VCC', name: 'تغذية VCC',  sub: '+5V',       w: 50,  h: 34, pins: [[0,17,'+']] },
-      { type: 'GND', name: 'أرضي GND',   sub: '0V',        w: 50,  h: 34, pins: [[0,-17,'-']] },
-      { type: 'MCU', name: 'ATmega328',  sub: 'DIP-28',    w: 100, h: 140, pins: [
-        [-50,-50,'1'],[-50,-30,'2'],[-50,-10,'3'],[-50,10,'4'],[-50,30,'5'],[-50,50,'6'],
-        [50,-50,'12'],[50,-30,'11'],[50,-10,'10'],[50,10,'9'],[50,30,'8'],[50,50,'7']
-      ]}
+      // عناصر أساسية
+      { cat: 'أساسية', type: 'R',    name: 'مقاومة ثابتة',   defRef: 'R',   defVal: '10kΩ',    foot: 'AXIAL-0.4',   w: 100, h: 36, pins: [[-50,0],[50,0]] },
+      { cat: 'أساسية', type: 'POT',  name: 'مقاومة متغيرة',  defRef: 'RV',  defVal: '10kΩ',    foot: 'RADIAL-2.54', w: 100, h: 50, pins: [[-50,0],[50,0],[0,-25]] },
+      { cat: 'أساسية', type: 'C',    name: 'مكثف غير مستقطب',defRef: 'C',   defVal: '100nF',   foot: 'RADIAL-2.54', w: 80,  h: 44, pins: [[-40,0],[40,0]] },
+      { cat: 'أساسية', type: 'CP',   name: 'مكثف كيميائي',   defRef: 'C',   defVal: '100uF',   foot: 'RADIAL-5.08', w: 80,  h: 44, pins: [[-40,0],[40,0]] },
+      { cat: 'أساسية', type: 'L',    name: 'ملف / محث',      defRef: 'L',   defVal: '100uH',   foot: 'AXIAL-0.4',   w: 100, h: 36, pins: [[-50,0],[50,0]] },
+      { cat: 'أساسية', type: 'XTAL', name: 'كريستالة تردد',  defRef: 'Y',   defVal: '16MHz',   foot: 'RADIAL-5.08', w: 80,  h: 44, pins: [[-40,0],[40,0]] },
+      // أشباه موصلات
+      { cat: 'أشباه موصلات', type: 'D',    name: 'دايود تقويم',  defRef: 'D',   defVal: '1N4007',  foot: 'AXIAL-0.4',   w: 84, h: 36, pins: [[-42,0],[42,0]] },
+      { cat: 'أشباه موصلات', type: 'ZD',   name: 'دايود زينر',   defRef: 'DZ',  defVal: '5.1V',    foot: 'AXIAL-0.4',   w: 84, h: 36, pins: [[-42,0],[42,0]] },
+      { cat: 'أشباه موصلات', type: 'LED',  name: 'دايود ضوئي LED',defRef: 'LED', defVal: 'RED',     foot: 'RADIAL-2.54', w: 84, h: 40, pins: [[-42,0],[42,0]] },
+      { cat: 'أشباه موصلات', type: 'Q',    name: 'ترانزستور NPN',defRef: 'Q',   defVal: '2N2222',  foot: 'TO-92',       w: 76, h: 64, pins: [[-38,0],[38,-22],[38,22]] },
+      { cat: 'أشباه موصلات', type: 'MOS',  name: 'موسفت N-Ch',   defRef: 'Q',   defVal: 'IRFZ44N', foot: 'TO-220',      w: 80, h: 68, pins: [[-40,14],[40,-22],[40,22]] },
+      { cat: 'أشباه موصلات', type: 'REG',  name: 'منظم جهد 7805',defRef: 'U',   defVal: 'LM7805',  foot: 'TO-220',      w: 90, h: 60, pins: [[-45,-10],[0,30],[45,-10]] },
+      // دوائر متكاملة
+      { cat: 'متكاملات IC', type: 'IC555', name: 'مؤقت NE555',   defRef: 'U',   defVal: 'NE555',   foot: 'DIP-8',       w: 100, h: 100, pins: [[-50,-30],[-50,-10],[-50,10],[-50,30],[50,-30],[50,-10],[50,10],[50,30]] },
+      { cat: 'متكاملات IC', type: 'OPAMP', name: 'مضخم عمليات',  defRef: 'U',   defVal: 'LM358',   foot: 'DIP-8',       w: 100, h: 100, pins: [[-50,-30],[-50,-10],[-50,10],[-50,30],[50,-30],[50,-10],[50,10],[50,30]] },
+      { cat: 'متكاملات IC', type: 'MCU',   name: 'ATmega328P',   defRef: 'U',   defVal: 'ATmega328',foot:'DIP-28',      w: 120, h: 160, pins: [[-60,-60],[-60,-36],[-60,-12],[-60,12],[-60,36],[-60,60],[60,-60],[60,-36],[60,-12],[60,12],[60,36],[60,60]] },
+      // مفاتيح وتوصيل وتغذية
+      { cat: 'توصيل وتغذية', type: 'SW',   name: 'زر ضاغط',     defRef: 'SW',  defVal: 'PUSH',    foot: 'RADIAL-2.54', w: 84, h: 36, pins: [[-42,0],[42,0]] },
+      { cat: 'توصيل وتغذية', type: 'RLY',  name: 'ريليه 5 أرجل',  defRef: 'K',   defVal: '5V-10A',  foot: 'DIP-16',      w: 100, h: 80, pins: [[-50,-20],[-50,20],[50,-25],[50,0],[50,25]] },
+      { cat: 'توصيل وتغذية', type: 'TERM2',name: 'طرفية سلكين',  defRef: 'J',   defVal: '2-PIN',   foot: 'RADIAL-5.08', w: 60, h: 50, pins: [[-30,-10],[-30,10]] },
+      { cat: 'توصيل وتغذية', type: 'TERM3',name: 'طرفية 3 أسلاك', defRef: 'J',   defVal: '3-PIN',   foot: 'RADIAL-5.08', w: 60, h: 70, pins: [[-30,-20],[-30,0],[-30,20]] },
+      { cat: 'توصيل وتغذية', type: 'VCC',  name: 'تغذية VCC',    defRef: 'VCC', defVal: '+5V',     foot: 'RADIAL-2.54', w: 44, h: 44, pins: [[0,22]] },
+      { cat: 'توصيل وتغذية', type: 'GND',  name: 'أرضي GND',     defRef: 'GND', defVal: '0V',      foot: 'RADIAL-2.54', w: 44, h: 44, pins: [[0,-22]] }
     ];
 
-    const counts = {};
+    const counters = {};
 
     function toast(msg) {
       toastEl.textContent = msg;
       toastEl.style.display = 'block';
       clearTimeout(toast._t);
-      toast._t = setTimeout(() => toastEl.style.display = 'none', 2500);
+      toast._t = setTimeout(() => toastEl.style.display = 'none', 2600);
+    }
+
+    function snapshot() {
+      history.push(JSON.stringify({ parts, wires, pcbTraces, pcbVias, boardMM }));
+      if (history.length > 30) history.shift();
+    }
+
+    function undoLast() {
+      if (!history.length) return toast('لا يوجد تراجع');
+      const st = JSON.parse(history.pop());
+      parts = st.parts; wires = st.wires; pcbTraces = st.pcbTraces; pcbVias = st.pcbVias; boardMM = st.boardMM;
+      selectedId = null; wireStart = null;
+      draw(); toast('تم التراجع');
     }
 
     function snap(v) { return Math.round(v / GRID) * GRID; }
 
     function openCatalog() {
       document.getElementById('catalogModal').classList.add('open');
-      renderCatalog();
+      renderTabs(); renderCatalog();
     }
-    function closeCatalog() {
-      document.getElementById('catalogModal').classList.remove('open');
-    }
-    function renderCatalog() {
-      const q = document.getElementById('searchInput').value.trim().toLowerCase();
-      const grid = document.getElementById('catalogGrid');
-      grid.innerHTML = '';
-      CATALOG.filter(c => (c.name + c.type + c.sub).toLowerCase().includes(q)).forEach(c => {
-        const div = document.createElement('div');
-        div.className = 'cat-item';
-        div.innerHTML = `<strong>${c.name}</strong><small>${c.sub}</small>`;
-        div.onclick = () => { addPart(c.type); closeCatalog(); };
-        grid.appendChild(div);
+    function closeCatalog() { document.getElementById('catalogModal').classList.remove('open'); }
+
+    function renderTabs() {
+      const cats = ['الكل', ...new Set(CATALOG.map(c => c.cat))];
+      const el = document.getElementById('catTabs');
+      el.innerHTML = '';
+      cats.forEach(c => {
+        const b = document.createElement('button');
+        b.className = 'tab' + (activeCat === c ? ' active' : '');
+        b.textContent = c;
+        b.onclick = () => { activeCat = c; renderTabs(); renderCatalog(); };
+        el.appendChild(b);
       });
     }
 
+    function renderCatalog() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const g = document.getElementById('catalogGrid');
+      g.innerHTML = '';
+      CATALOG.filter(c => (activeCat === 'الكل' || c.cat === activeCat) && (c.name + c.type + c.defVal).toLowerCase().includes(q))
+        .forEach(c => {
+          const d = document.createElement('div');
+          d.className = 'cat-item';
+          d.innerHTML = `<strong>${c.name}</strong><small>${c.defRef} • ${c.defVal}</small>`;
+          d.onclick = () => { addPart(c.type); closeCatalog(); };
+          g.appendChild(d);
+        });
+    }
+
     function addPart(type) {
+      snapshot();
       const def = CATALOG.find(c => c.type === type);
-      counts[type] = (counts[type] || 0) + 1;
-      const id = type + counts[type];
+      counters[type] = (counters[type] || 0) + 1;
+      const id = def.defRef + counters[type];
       const cx = snap((canvas.clientWidth / 2 - offsetX) / scale);
       const cy = snap((canvas.clientHeight / 2 - offsetY) / scale);
-      parts.push({ id, type, label: def.sub, x: cx, y: cy, w: def.w, h: def.h, rot: 0, basePins: def.pins });
+      parts.push({
+        id, type, value: def.defVal, footprint: def.foot,
+        x: cx, y: cy, w: def.w, h: def.h, rot: 0,
+        pcbX: cx, pcbY: cy, pcbRot: 0,
+        pins: def.pins.map(p => [p[0], p[1]])
+      });
       selectedId = id;
       draw();
-      toast(`تمت إضافة ${def.name} (${id})`);
+      toast(`أُضيفت ${id} (${def.defVal})`);
     }
 
-    function getPinPos(part, idx) {
-      const bp = part.basePins[idx];
-      const rad = part.rot * Math.PI / 180;
-      const rx = bp[0] * Math.cos(rad) - bp[1] * Math.sin(rad);
-      const ry = bp[0] * Math.sin(rad) + bp[1] * Math.cos(rad);
-      return { x: part.x + rx, y: part.y + ry, label: bp[2] };
+    function openProps() {
+      const p = parts.find(x => x.id === selectedId);
+      if (!p) return toast('اختر قطعة أولاً');
+      document.getElementById('propRef').value = p.id;
+      document.getElementById('propVal').value = p.value;
+      document.getElementById('propFoot').value = p.footprint;
+      document.getElementById('propsModal').classList.add('open');
+    }
+    function closeProps() { document.getElementById('propsModal').classList.remove('open'); }
+
+    function saveProps() {
+      const p = parts.find(x => x.id === selectedId);
+      if (!p) return;
+      snapshot();
+      const oldId = p.id;
+      const newId = document.getElementById('propRef').value.trim() || oldId;
+      const newVal = document.getElementById('propVal').value.trim() || p.value;
+      p.footprint = document.getElementById('propFoot').value;
+      wires.forEach(w => {
+        if (w.from.partId === oldId) w.from.partId = newId;
+        if (w.to.partId === oldId) w.to.partId = newId;
+      });
+      p.id = newId; p.value = newVal; selectedId = newId;
+      closeProps(); draw();
+      toast(`تم تحديث ${p.id} = ${p.value}`);
     }
 
-    function toggleMode() {
-      mode = mode === 'schematic' ? 'pcb' : 'schematic';
-      const btn = document.getElementById('btnMode');
-      btn.textContent = mode === 'schematic' ? 'المخطط' : 'PCB';
-      toast(mode === 'pcb' ? 'وضع اللوحة المطبوعة PCB' : 'وضع المخطط الهندسي');
+    function openBoardSettings() {
+      document.getElementById('boardWInput').value = boardMM.w;
+      document.getElementById('boardHInput').value = boardMM.h;
+      document.getElementById('boardModal').classList.add('open');
+    }
+    function closeBoardSettings() { document.getElementById('boardModal').classList.remove('open'); }
+    function applyBoardSettings() {
+      boardMM.w = Math.max(20, Math.min(300, +document.getElementById('boardWInput').value || 100));
+      boardMM.h = Math.max(20, Math.min(300, +document.getElementById('boardHInput').value || 70));
+      closeBoardSettings(); draw();
+      toast(`أبعاد اللوحة: ${boardMM.w}mm × ${boardMM.h}mm`);
+    }
+
+    function getPinPos(p, idx, isPCB) {
+      const bp = p.pins[idx];
+      const cx = isPCB ? p.pcbX : p.x;
+      const cy = isPCB ? p.pcbY : p.y;
+      const rot = (isPCB ? p.pcbRot : p.rot) * Math.PI / 180;
+      return {
+        x: cx + bp[0] * Math.cos(rot) - bp[1] * Math.sin(rot),
+        y: cy + bp[0] * Math.sin(rot) + bp[1] * Math.cos(rot)
+      };
+    }
+
+    function buildNets() {
+      const parent = new Map();
+      const find = x => { if (!parent.has(x)) parent.set(x, x); if (parent.get(x) !== x) parent.set(x, find(parent.get(x))); return parent.get(x); };
+      wires.forEach(w => parent.set(find(`${w.from.partId}.${w.from.pinIdx}`), find(`${w.to.partId}.${w.to.pinIdx}`)));
+      const groups = new Map();
+      wires.forEach(w => {
+        const a = `${w.from.partId}.${w.from.pinIdx}`, b = `${w.to.partId}.${w.to.pinIdx}`;
+        const r = find(a);
+        if (!groups.has(r)) groups.set(r, new Set());
+        groups.get(r).add(a); groups.get(r).add(b);
+      });
+      return Array.from(groups.values()).map((s, i) => ({ name: `NET_${i+1}`, pins: Array.from(s) }));
+    }
+
+    function convertToPCB() {
+      if (!parts.length) return toast('أضف قطعاً ووصّلها أولاً');
+      snapshot();
+      view = 'pcb';
+      document.getElementById('btnPCB').classList.add('active');
+      document.getElementById('btnSchematic').classList.remove('active');
+
+      const bw = boardMM.w * PX_PER_MM;
+      const cols = Math.max(2, Math.floor((bw - 80) / 130));
+      parts.forEach((p, idx) => {
+        p.pcbX = snap(40 + 70 + (idx % cols) * 130);
+        p.pcbY = snap(40 + 70 + Math.floor(idx / cols) * 120);
+        p.pcbRot = p.rot;
+      });
+      routePCB(); draw();
+      toast(`تم التحويل إلى PCB وتوجيه ${pcbTraces.length} مسار`);
+    }
+
+    function routePCB() {
+      pcbTraces = []; pcbVias = [];
+      const nets = buildNets();
+      const occupied = [];
+      const intersect = (a, b, c, d) => {
+        const ccw = (p1, p2, p3) => (p3.y - p1.y) * (p2.x - p1.x) > (p2.y - p1.y) * (p3.x - p1.x);
+        return (ccw(a,c,d) !== ccw(b,c,d)) && (ccw(a,b,c) !== ccw(a,b,d));
+      };
+
+      nets.forEach(net => {
+        for (let i = 0; i < net.pins.length - 1; i++) {
+          const [id1, pin1] = net.pins[i].split('.'), [id2, pin2] = net.pins[i+1].split('.');
+          const p1 = parts.find(x => x.id === id1), p2 = parts.find(x => x.id === id2);
+          if (!p1 || !p2) continue;
+          const a = getPinPos(p1, +pin1, true), b = getPinPos(p2, +pin2, true);
+          const mid = { x: b.x, y: a.y };
+          let layer = 1;
+          if (layers === 2) {
+            const crosses = occupied.some(o => o.layer === 1 && (intersect(a, mid, o.a, o.b) || intersect(mid, b, o.a, o.b)));
+            if (crosses) { layer = 2; pcbVias.push({ x: a.x, y: a.y }, { x: b.x, y: b.y }); }
+          }
+          pcbTraces.push({ points: [a, mid, b], layer, net: net.name });
+          occupied.push({ a, b, layer });
+        }
+      });
+    }
+
+    function switchToSchematic() {
+      view = 'schematic';
+      document.getElementById('btnSchematic').classList.add('active');
+      document.getElementById('btnPCB').classList.remove('active');
       draw();
     }
 
-    function setLayers(v) {
-      layers = parseInt(v, 10);
-      draw();
-    }
-
-    function setBoardColor(c) {
-      boardColor = c;
-      draw();
-    }
+    function setLayers(v) { layers = +v; if (view === 'pcb') routePCB(); draw(); }
 
     function toggleWireMode() {
-      wireMode = !wireMode;
-      wireStart = null;
+      wireMode = !wireMode; wireStart = null;
       document.getElementById('btnWire').classList.toggle('active', wireMode);
-      toast(wireMode ? 'المس أي رجل (نقطة حمراء) للبدء بالتوصيل' : 'تم إيقاف وضع الأسلاك');
+      toast(wireMode ? 'المس أي رجل للتوصيل' : 'إيقاف التوصيل');
       draw();
     }
 
     function rotateSelected() {
       const p = parts.find(x => x.id === selectedId);
       if (!p) return toast('اختر قطعة أولاً');
-      p.rot = (p.rot + 90) % 360;
+      snapshot();
+      if (view === 'pcb') { p.pcbRot = (p.pcbRot + 90) % 360; routePCB(); }
+      else { p.rot = (p.rot + 90) % 360; }
       draw();
     }
 
     function deleteSelected() {
       if (!selectedId) return toast('اختر قطعة أولاً');
+      snapshot();
       wires = wires.filter(w => w.from.partId !== selectedId && w.to.partId !== selectedId);
       parts = parts.filter(x => x.id !== selectedId);
       selectedId = null;
+      if (view === 'pcb') routePCB();
       draw();
     }
 
-    function clearAll() {
-      parts = []; wires = []; selectedId = null; wireStart = null;
-      draw();
-      toast('تم مسح اللوحة');
+    function saveProject() {
+      localStorage.setItem('pcb_forge_proj', JSON.stringify({ parts, wires, boardMM }));
+      toast('تم حفظ المشروع في ذاكرة الجوال');
     }
 
-    function checkCircuit() {
-      if (parts.length === 0) return toast('اللوحة فارغة');
-      const connected = new Set();
-      wires.forEach(w => { connected.add(w.from.partId); connected.add(w.to.partId); });
-      const floating = parts.filter(p => !connected.has(p.id)).map(p => p.id);
-      if (floating.length === 0) {
-        toast('الفحص سليم: كل القطع موصولة');
+    function loadProject() {
+      const raw = localStorage.getItem('pcb_forge_proj');
+      if (!raw) return toast('لا يوجد مشروع محفوظ');
+      const d = JSON.parse(raw);
+      parts = d.parts || []; wires = d.wires || []; boardMM = d.boardMM || { w: 100, h: 70 };
+      if (view === 'pcb') routePCB();
+      draw(); toast('تم استرجاع المشروع');
+    }
+
+    function runDRC() {
+      const nets = buildNets();
+      const connected = new Set(nets.flatMap(n => n.pins));
+      const unlinked = [];
+      parts.forEach(p => p.pins.forEach((_, i) => { if (!connected.has(`${p.id}.${i}`)) unlinked.push(`${p.id}.${i+1}`); }));
+      toast(`DRC: ${nets.length} شبكات | أرجل عائمة: ${unlinked.length ? unlinked.slice(0,3).join(', ') : '0 (سليم)'}`);
+    }
+
+    // توليد ملف PDF حقيقي بمقياس 1:1 (وحدات Points: 1mm = 2.83465pt)
+    function downloadRealPDF() {
+      if (!parts.length) return toast('اللوحة فارغة');
+      const PT_PER_MM = 2.83465;
+      const pageW = (boardMM.w + 20) * PT_PER_MM;
+      const pageH = (boardMM.h + 20) * PT_PER_MM;
+      const mirror = document.getElementById('mirrorChk').checked;
+      const showSilk = document.getElementById('silkChk').checked;
+
+      let ops = [];
+      // إطار اللوحة
+      ops.push(`0.5 w 0 0 0 RG ${10*PT_PER_MM} ${10*PT_PER_MM} ${boardMM.w*PT_PER_MM} ${boardMM.h*PT_PER_MM} re S`);
+
+      const mapX = (px) => {
+        const mm = (px - 40) / PX_PER_MM;
+        const m = mirror ? (boardMM.w - mm) : mm;
+        return (10 + m) * PT_PER_MM;
+      };
+      const mapY = (py) => {
+        const mm = (py - 40) / PX_PER_MM;
+        return (10 + (boardMM.h - mm)) * PT_PER_MM;
+      };
+
+      // المسارات النحاسية
+      ops.push(`${(traceWidthMM * PT_PER_MM).toFixed(2)} w 1 J 1 j 0 0 0 RG`);
+      pcbTraces.forEach(tr => {
+        tr.points.forEach((pt, i) => {
+          ops.push(`${mapX(pt.x).toFixed(2)} ${mapY(pt.y).toFixed(2)} ${i===0?'m':'l'}`);
+        });
+        ops.push('S');
+      });
+
+      // الوسادات وثقوب الحفر (Pads + Drills)
+      parts.forEach(p => {
+        p.pins.forEach((_, idx) => {
+          const pos = getPinPos(p, idx, true);
+          const x = mapX(pos.x), y = mapY(pos.y);
+          const rPad = 1.1 * PT_PER_MM, rDrill = 0.45 * PT_PER_MM;
+          // دائرة نحاسية
+          ops.push(`0 0 0 rg ${(x+rPad).toFixed(2)} ${y.toFixed(2)} m`);
+          for (let a = 1; a <= 16; a++) {
+            const ang = (a / 16) * Math.PI * 2;
+            ops.push(`${(x + Math.cos(ang)*rPad).toFixed(2)} ${(y + Math.sin(ang)*rPad).toFixed(2)} l`);
+          }
+          ops.push('f');
+          // ثقب أبيض في المنتصف
+          ops.push(`1 1 1 rg ${(x+rDrill).toFixed(2)} ${y.toFixed(2)} m`);
+          for (let a = 1; a <= 12; a++) {
+            const ang = (a / 12) * Math.PI * 2;
+            ops.push(`${(x + Math.cos(ang)*rDrill).toFixed(2)} ${(y + Math.sin(ang)*rDrill).toFixed(2)} l`);
+          }
+          ops.push('f');
+        });
+
+        if (showSilk) {
+          const sx = mapX(p.pcbX), sy = mapY(p.pcbY);
+          ops.push(`BT /F1 7 Tf 0 0 0 rg ${sx.toFixed(2)} ${sy.toFixed(2)} Td (${p.id}) Tj ET`);
+        }
+      });
+
+      const stream = ops.join('\n');
+      const pdf = `%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW.toFixed(2)} ${pageH.toFixed(2)}] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj
+4 0 obj << /Length ${stream.length} >> stream
+${stream}
+endstream endobj
+5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000255 00000 n 
+0000000${(310 + stream.length).toString().padStart(3,'0')} 00000 n 
+trailer << /Size 6 /Root 1 0 R >>
+startxref
+${380 + stream.length}
+%%EOF`;
+
+      const blob = new Blob([pdf], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `PCB_1to1_${boardMM.w}x${boardMM.h}mm.pdf`;
+      a.click();
+      toast('تم تنزيل ملف PDF بمقياس 1:1 جاهز للطباعة الحرارية');
+    }
+
+    function drawSymbol(p, isPCB) {
+      const cx = isPCB ? p.pcbX : p.x;
+      const cy = isPCB ? p.pcbY : p.y;
+      const rot = (isPCB ? p.pcbRot : p.rot) * Math.PI / 180;
+      const sel = p.id === selectedId;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+
+      if (isPCB) {
+        if (document.getElementById('silkChk').checked) {
+          ctx.strokeStyle = sel ? '#38bdf8' : '#f8fafc';
+          ctx.lineWidth = sel ? 2.5 : 1.4;
+          ctx.strokeRect(-p.w/2, -p.h/2, p.w, p.h);
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold 11px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${p.id} ${p.value}`, 0, 4);
+        }
       } else {
-        toast(`تحذير: قطع غير موصولة (${floating.join(', ')})`);
+        ctx.strokeStyle = sel ? '#38bdf8' : '#e2e8f0';
+        ctx.lineWidth = sel ? 2.6 : 2;
+        ctx.beginPath();
+
+        if (p.type === 'R' || p.type === 'POT') {
+          ctx.moveTo(-50,0); ctx.lineTo(-28,0);
+          [-22,-14,-6,2,10,18,24].forEach((x,i) => ctx.lineTo(x, i%2===0 ? -10 : 10));
+          ctx.lineTo(28,0); ctx.lineTo(50,0);
+          if (p.type === 'POT') { ctx.moveTo(0,-25); ctx.lineTo(0,-10); }
+          ctx.stroke();
+        } else if (p.type === 'L') {
+          ctx.moveTo(-50,0); ctx.lineTo(-28,0);
+          for (let i=0;i<4;i++) ctx.arc(-20+i*13, 0, 6.5, Math.PI, 0, false);
+          ctx.lineTo(50,0); ctx.stroke();
+        } else if (p.type === 'C' || p.type === 'CP') {
+          ctx.moveTo(-40,0); ctx.lineTo(-7,0);
+          ctx.moveTo(-7,-16); ctx.lineTo(-7,16);
+          ctx.moveTo(7,-16); ctx.lineTo(7,16);
+          ctx.moveTo(7,0); ctx.lineTo(40,0);
+          ctx.stroke();
+          if (p.type === 'CP') { ctx.fillStyle='#facc15'; ctx.font='bold 14px monospace'; ctx.fillText('+', -16, -8); }
+        } else if (p.type === 'XTAL') {
+          ctx.moveTo(-40,0); ctx.lineTo(-12,0);
+          ctx.moveTo(-12,-14); ctx.lineTo(-12,14);
+          ctx.strokeRect(-7,-12,14,24);
+          ctx.moveTo(12,-14); ctx.lineTo(12,14);
+          ctx.moveTo(12,0); ctx.lineTo(40,0); ctx.stroke();
+        } else if (p.type === 'LED' || p.type === 'D' || p.type === 'ZD') {
+          ctx.moveTo(-42,0); ctx.lineTo(-10,0);
+          ctx.moveTo(-10,-12); ctx.lineTo(-10,12); ctx.lineTo(10,0); ctx.closePath();
+          ctx.moveTo(10,-12); ctx.lineTo(10,12);
+          if (p.type === 'ZD') { ctx.moveTo(10,-12); ctx.lineTo(5,-15); ctx.moveTo(10,12); ctx.lineTo(15,15); }
+          ctx.moveTo(10,0); ctx.lineTo(42,0); ctx.stroke();
+          if (p.type === 'LED') {
+            ctx.beginPath(); ctx.moveTo(-2,-16); ctx.lineTo(8,-26); ctx.moveTo(6,-14); ctx.lineTo(16,-24); ctx.stroke();
+          }
+        } else if (p.type === 'Q' || p.type === 'MOS') {
+          ctx.moveTo(-38,0); ctx.lineTo(-8,0);
+          ctx.moveTo(-8,-18); ctx.lineTo(-8,18);
+          ctx.moveTo(-8,-8); ctx.lineTo(38,-22);
+          ctx.moveTo(-8,8); ctx.lineTo(38,22); ctx.stroke();
+        } else if (p.type === 'SW') {
+          ctx.moveTo(-42,0); ctx.lineTo(-16,0);
+          ctx.moveTo(-16,0); ctx.lineTo(16,-14);
+          ctx.moveTo(16,0); ctx.lineTo(42,0); ctx.stroke();
+        } else if (p.type === 'VCC') {
+          ctx.moveTo(0,22); ctx.lineTo(0,-6); ctx.moveTo(-14,-6); ctx.lineTo(14,-6); ctx.stroke();
+        } else if (p.type === 'GND') {
+          ctx.moveTo(0,-22); ctx.lineTo(0,0); ctx.moveTo(-16,0); ctx.lineTo(16,0);
+          ctx.moveTo(-10,7); ctx.lineTo(10,7); ctx.moveTo(-4,14); ctx.lineTo(4,14); ctx.stroke();
+        } else {
+          ctx.fillStyle = '#131d2b';
+          ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);
+          ctx.strokeRect(-p.w/2,-p.h/2,p.w,p.h);
+        }
+
+        ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center';
+        ctx.fillText(p.id, 0, -p.h/2 - 8);
+        ctx.fillStyle = '#fde68a'; ctx.font = '11px monospace';
+        ctx.fillText(p.value, 0, p.h/2 + 16);
       }
+      ctx.restore();
+
+      p.pins.forEach((_, idx) => {
+        const pos = getPinPos(p, idx, isPCB);
+        const isStart = wireStart && wireStart.partId === p.id && wireStart.pinIdx === idx;
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, isPCB ? 7.5 : 5, 0, Math.PI*2);
+        ctx.fillStyle = isStart ? '#22c55e' : (isPCB ? '#eab308' : '#ef4444');
+        ctx.fill();
+        if (isPCB) {
+          ctx.beginPath(); ctx.arc(pos.x, pos.y, 2.8, 0, Math.PI*2);
+          ctx.fillStyle = '#090d12'; ctx.fill();
+        }
+      });
     }
 
-    function exportPDF() {
-      const w = Math.max(300, canvas.clientWidth);
-      const h = Math.max(300, canvas.clientHeight);
-      const dataUrl = canvas.toDataURL('image/png');
-      const win = window.open('', '_blank');
-      if (!win) { toast('تم تجهيز المعاينة للطباعة'); return; }
-      win.document.write(`
-        <html><head><title>PCB 1:1 Export</title>
-        <style>@page{size:auto;margin:0;}body{margin:0;text-align:center;}</style></head>
-        <body><img src="${dataUrl}" style="width:100%;max-width:${w}px;"/>
-        <script>window.onload=()=>window.print();<\/script></body></html>
-      `);
-      win.document.close();
+    function draw() {
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      const isPCB = view === 'pcb';
+      ctx.fillStyle = isPCB ? boardColor : '#0a0e14';
+      ctx.fillRect(0, 0, w, h);
+
+      const step = GRID * scale;
+      if (step >= 8) {
+        ctx.strokeStyle = isPCB ? 'rgba(255,255,255,0.08)' : '#1a2535';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = ((offsetX%step)+step)%step; x < w; x += step) { ctx.moveTo(x,0); ctx.lineTo(x,h); }
+        for (let y = ((offsetY%step)+step)%step; y < h; y += step) { ctx.moveTo(0,y); ctx.lineTo(w,y); }
+        ctx.stroke();
+      }
+
+      ctx.save();
+      if (document.getElementById('mirrorChk').checked && isPCB) {
+        ctx.translate(w, 0); ctx.scale(-1, 1);
+      }
+      ctx.translate(offsetX, offsetY);
+      ctx.scale(scale, scale);
+
+      if (isPCB) {
+        const bw = boardMM.w * PX_PER_MM, bh = boardMM.h * PX_PER_MM;
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.2;
+        ctx.strokeRect(40, 40, bw, bh);
+
+        pcbTraces.forEach(tr => {
+          ctx.strokeStyle = tr.layer === 2 ? '#ef4444' : '#eab308';
+          ctx.lineWidth = Math.max(3, traceWidthMM * PX_PER_MM);
+          ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          ctx.beginPath();
+          tr.points.forEach((pt, i) => i===0 ? ctx.moveTo(pt.x,pt.y) : ctx.lineTo(pt.x,pt.y));
+          ctx.stroke();
+        });
+
+        pcbVias.forEach(v => {
+          ctx.beginPath(); ctx.arc(v.x, v.y, 6, 0, Math.PI*2); ctx.fillStyle = '#cbd5e1'; ctx.fill();
+          ctx.beginPath(); ctx.arc(v.x, v.y, 2.5, 0, Math.PI*2); ctx.fillStyle = '#000'; ctx.fill();
+        });
+      } else {
+        wires.forEach(wr => {
+          const p1 = parts.find(x => x.id === wr.from.partId), p2 = parts.find(x => x.id === wr.to.partId);
+          if (!p1 || !p2) return;
+          const a = getPinPos(p1, wr.from.pinIdx, false), b = getPinPos(p2, wr.to.pinIdx, false);
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+        });
+      }
+
+      parts.forEach(p => drawSymbol(p, isPCB));
+      ctx.restore();
+
+      document.getElementById('statusText').textContent =
+        `${isPCB ? `PCB (${boardMM.w}×${boardMM.h}mm)` : 'مخطط'} | قطع: ${parts.length} | شبكات: ${buildNets().length}`;
+      document.getElementById('zoomText').textContent = `${Math.round(scale*100)}%`;
     }
 
     function screenToWorld(sx, sy) {
-      return { x: (sx - offsetX) / scale, y: (sy - offsetY) / scale };
+      const w = canvas.clientWidth;
+      const mirrored = document.getElementById('mirrorChk').checked && view === 'pcb';
+      const x = mirrored ? (w - sx) : sx;
+      return { x: (x - offsetX) / scale, y: (sy - offsetY) / scale };
     }
 
     function hitPin(wx, wy) {
+      const isPCB = view === 'pcb';
       for (const p of parts) {
-        for (let i = 0; i < p.basePins.length; i++) {
-          const pos = getPinPos(p, i);
-          if (Math.hypot(wx - pos.x, wy - pos.y) <= 14) return { partId: p.id, pinIdx: i };
+        for (let i = 0; i < p.pins.length; i++) {
+          const pos = getPinPos(p, i, isPCB);
+          if (Math.hypot(wx - pos.x, wy - pos.y) <= 15) return { partId: p.id, pinIdx: i };
         }
       }
       return null;
     }
 
     function hitPart(wx, wy) {
+      const isPCB = view === 'pcb';
       for (let i = parts.length - 1; i >= 0; i--) {
         const p = parts[i];
-        const hw = (p.rot % 180 === 0 ? p.w : p.h) / 2;
-        const hh = (p.rot % 180 === 0 ? p.h : p.w) / 2;
-        if (wx >= p.x - hw && wx <= p.x + hw && wy >= p.y - hh && wy <= p.y + hh) return p;
+        const cx = isPCB ? p.pcbX : p.x, cy = isPCB ? p.pcbY : p.y;
+        const rot = isPCB ? p.pcbRot : p.rot;
+        const hw = (rot%180===0 ? p.w : p.h)/2, hh = (rot%180===0 ? p.h : p.w)/2;
+        if (wx >= cx-hw && wx <= cx+hw && wy >= cy-hh && wy <= cy+hh) return p;
       }
       return null;
-    }
-
-    function resize() {
-      const dpr = window.devicePixelRatio || 1;
-      const r = canvas.getBoundingClientRect();
-      canvas.width = r.width * dpr;
-      canvas.height = r.height * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      draw();
-    }
-
-    function draw() {
-      const w = canvas.clientWidth, h = canvas.clientHeight;
-      ctx.fillStyle = mode === 'pcb' ? boardColor : '#0f141b';
-      ctx.fillRect(0, 0, w, h);
-
-      const step = GRID * scale;
-      if (step >= 8) {
-        ctx.strokeStyle = mode === 'pcb' ? 'rgba(255,255,255,0.08)' : '#1e293b';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        for (let x = ((offsetX % step) + step) % step; x < w; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, h); }
-        for (let y = ((offsetY % step) + step) % step; y < h; y += step) { ctx.moveTo(0, y); ctx.lineTo(w, y); }
-        ctx.stroke();
-      }
-
-      ctx.save();
-      ctx.translate(offsetX, offsetY);
-      ctx.scale(scale, scale);
-
-      // رسم الأسلاك / المسارات النحاسية
-      for (const wr of wires) {
-        const p1 = parts.find(x => x.id === wr.from.partId);
-        const p2 = parts.find(x => x.id === wr.to.partId);
-        if (!p1 || !p2) continue;
-        const a = getPinPos(p1, wr.from.pinIdx);
-        const b = getPinPos(p2, wr.to.pinIdx);
-        ctx.strokeStyle = mode === 'pcb' ? (wr.layer === 2 ? '#ef4444' : '#d4a017') : '#38bdf8';
-        ctx.lineWidth = mode === 'pcb' ? 5 : 2.5;
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-      }
-
-      // رسم القطع
-      for (const p of parts) {
-        const isSel = p.id === selectedId;
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot * Math.PI / 180);
-
-        if (mode === 'pcb') {
-          ctx.strokeStyle = isSel ? '#38bdf8' : 'rgba(255,255,255,0.75)';
-          ctx.fillStyle = 'rgba(0,0,0,0.22)';
-          ctx.lineWidth = isSel ? 2.5 : 1.5;
-          ctx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
-          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-        } else {
-          ctx.fillStyle = p.type === 'MCU' ? '#1e293b' : '#263549';
-          ctx.strokeStyle = isSel ? '#38bdf8' : '#94a3b8';
-          ctx.lineWidth = isSel ? 2.5 : 1.5;
-          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-          ctx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
-        }
-
-        ctx.fillStyle = '#f8fafc';
-        ctx.font = 'bold 12px system-ui';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(p.id, 0, -5);
-        ctx.fillStyle = '#cbd5e1';
-        ctx.font = '10px system-ui';
-        ctx.fillText(p.label, 0, 10);
-        ctx.restore();
-
-        // رسم الأرجل (Pads / Pins)
-        for (let i = 0; i < p.basePins.length; i++) {
-          const pos = getPinPos(p, i);
-          const isStart = wireStart && wireStart.partId === p.id && wireStart.pinIdx === i;
-          ctx.beginPath();
-          ctx.arc(pos.x, pos.y, mode === 'pcb' ? 6 : 5, 0, Math.PI * 2);
-          ctx.fillStyle = isStart ? '#22c55e' : (mode === 'pcb' ? '#d4a017' : '#ef4444');
-          ctx.fill();
-          if (mode === 'pcb') {
-            ctx.beginPath();
-            ctx.arc(pos.x, pos.y, 2.5, 0, Math.PI * 2);
-            ctx.fillStyle = '#000';
-            ctx.fill();
-          }
-        }
-      }
-
-      ctx.restore();
-      statusText.textContent = `قطع: ${parts.length} | أسلاك: ${wires.length} | ${wireMode ? 'وضع التوصيل' : (mode === 'pcb' ? 'PCB' : 'مخطط')}`;
-      zoomText.textContent = `${Math.round(scale * 100)}%`;
     }
 
     const pointers = new Map();
     let lastDist = null, lastMid = null;
 
-    canvas.addEventListener('pointerdown', (e) => {
+    canvas.addEventListener('pointerdown', e => {
       canvas.setPointerCapture(e.pointerId);
-      const rect = canvas.getBoundingClientRect();
-      const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+      const r = canvas.getBoundingClientRect();
+      const sx = e.clientX - r.left, sy = e.clientY - r.top;
       pointers.set(e.pointerId, { x: sx, y: sy });
       lastDist = null; lastMid = null;
 
       if (pointers.size === 1) {
         const wpt = screenToWorld(sx, sy);
-        if (wireMode) {
+        if (wireMode && view === 'schematic') {
           const pin = hitPin(wpt.x, wpt.y);
           if (pin) {
-            if (!wireStart) {
-              wireStart = pin;
-              toast(`اختر الرجل الثانية للتوصيل مع ${pin.partId}`);
-            } else if (wireStart.partId !== pin.partId || wireStart.pinIdx !== pin.pinIdx) {
-              const lyr = (layers === 2 && wires.length % 2 === 1) ? 2 : 1;
-              wires.push({ from: wireStart, to: pin, layer: lyr });
+            if (!wireStart) { wireStart = pin; toast(`بداية السلك من ${pin.partId}`); }
+            else if (wireStart.partId !== pin.partId || wireStart.pinIdx !== pin.pinIdx) {
+              snapshot();
+              wires.push({ from: wireStart, to: pin });
               wireStart = null;
-              toast('تم التوصيل');
+              toast('تم توصيل السلك');
             }
-            draw();
-            return;
+            draw(); return;
           }
         }
         const hit = hitPart(wpt.x, wpt.y);
         if (hit) {
-          selectedId = hit.id;
-          draggingId = hit.id;
-          dragOff = { x: wpt.x - hit.x, y: wpt.y - hit.y };
-        } else {
-          selectedId = null;
-          draggingId = null;
-        }
+          selectedId = hit.id; draggingId = hit.id;
+          const cx = view === 'pcb' ? hit.pcbX : hit.x, cy = view === 'pcb' ? hit.pcbY : hit.y;
+          dragOff = { x: wpt.x - cx, y: wpt.y - cy };
+        } else { selectedId = null; draggingId = null; }
         draw();
       }
     });
 
-    canvas.addEventListener('pointermove', (e) => {
+    canvas.addEventListener('pointermove', e => {
       if (!pointers.has(e.pointerId)) return;
-      const rect = canvas.getBoundingClientRect();
-      pointers.set(e.pointerId, { x: e.clientX - rect.left, y: e.clientY - rect.top });
+      const r = canvas.getBoundingClientRect();
+      pointers.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top });
       const pts = Array.from(pointers.values());
 
       if (pts.length === 1) {
         if (draggingId && !wireMode) {
           const wpt = screenToWorld(pts[0].x, pts[0].y);
           const p = parts.find(x => x.id === draggingId);
-          if (p) { p.x = snap(wpt.x - dragOff.x); p.y = snap(wpt.y - dragOff.y); draw(); }
+          if (p) {
+            if (view === 'pcb') { p.pcbX = snap(wpt.x - dragOff.x); p.pcbY = snap(wpt.y - dragOff.y); routePCB(); }
+            else { p.x = snap(wpt.x - dragOff.x); p.y = snap(wpt.y - dragOff.y); }
+            draw();
+          }
         } else if (lastMid) {
-          offsetX += pts[0].x - lastMid.x;
-          offsetY += pts[0].y - lastMid.y;
+          offsetX += pts[0].x - lastMid.x; offsetY += pts[0].y - lastMid.y;
           draw();
         }
         lastMid = pts[0];
       } else if (pts.length === 2) {
         draggingId = null;
         const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-        const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+        const mid = { x: (pts[0].x + pts[1].x)/2, y: (pts[0].y + pts[1].y)/2 };
         if (lastDist && lastMid) {
-          const nextScale = Math.min(4, Math.max(0.4, scale * (dist / lastDist)));
-          offsetX = mid.x - ((mid.x - offsetX) * (nextScale / scale)) + (mid.x - lastMid.x);
-          offsetY = mid.y - ((mid.y - offsetY) * (nextScale / scale)) + (mid.y - lastMid.y);
-          scale = nextScale;
-          draw();
+          const nextScale = Math.min(4, Math.max(0.35, scale * (dist/lastDist)));
+          offsetX = mid.x - ((mid.x - offsetX)*(nextScale/scale)) + (mid.x - lastMid.x);
+          offsetY = mid.y - ((mid.y - offsetY)*(nextScale/scale)) + (mid.y - lastMid.y);
+          scale = nextScale; draw();
         }
         lastDist = dist; lastMid = mid;
       }
@@ -480,6 +828,14 @@
     function endPtr(e) { pointers.delete(e.pointerId); draggingId = null; lastDist = null; lastMid = null; }
     canvas.addEventListener('pointerup', endPtr);
     canvas.addEventListener('pointercancel', endPtr);
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      const r = canvas.getBoundingClientRect();
+      canvas.width = r.width * dpr; canvas.height = r.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
     window.addEventListener('resize', resize);
     resize();
   </script>
