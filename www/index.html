@@ -853,7 +853,22 @@
       canvas.width = r.width*dpr; canvas.height = r.height*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); draw();
     }
     window.addEventListener('resize', resize); resize();
-  </script>
+  </script><script>
+function convertToPCB() {
+  if (!parts.length || !window.PCBForgeRouter) return;
+  view = 'pcb';
+  PCBForgeRouter.autoPlaceBoardMM(parts, boardMM);
+  const res = PCBForgeRouter.routePCBGridAStar(parts, wires, boardMM, {
+    stepMM: 1.27,
+    layers: layers,
+    clearanceCells: 1
+  });
+  pcbTraces = res.traces;
+  pcbVias = res.vias;
+  draw();
+}
+</script>
+
+  <script src="./pcb-router.js"></script>
 </body>
 </html>
-<script src="./pcb-router.js"></script>
